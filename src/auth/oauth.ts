@@ -91,6 +91,7 @@ async function exchangeCodeForTokens(code: string, verifier: string, redirectUri
 
   const response = await fetch(TOKEN_URL, {
     method: 'POST',
+    redirect: 'error',
     headers: {
       'Content-Type': 'application/x-www-form-urlencoded',
     },
@@ -193,6 +194,7 @@ export async function refreshAccessToken(refreshToken: string): Promise<OAuthTok
 
   const response = await fetch(TOKEN_URL, {
     method: 'POST',
+    redirect: 'error',
     headers: {
       'Content-Type': 'application/x-www-form-urlencoded',
     },
@@ -223,6 +225,7 @@ export async function revokeToken(token: string): Promise<void> {
 
   await fetch(REVOKE_URL, {
     method: 'POST',
+    redirect: 'error',
     headers: {
       'Content-Type': 'application/x-www-form-urlencoded',
     },

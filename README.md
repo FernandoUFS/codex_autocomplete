@@ -1,3 +1,5 @@
+> **Hardened local fork:** This build uses only the official OpenAI completion endpoints and rejects redirects. It disables diagnostic logging and commands that print or save request context. Autocomplete is restricted to local files and blocks common credential paths, including symlinks to them. Filename checks cannot detect secrets embedded in other files. The distinct extension ID prevents updates to the original Marketplace extension from replacing this build.
+
 # Codex Autocomplete
 
 Codex Autocomplete is a free, open-source Visual Studio Code extension that brings Cursor-style inline “ghost text” completions to VS Code using **Codex OAuth**.
@@ -90,18 +92,11 @@ For more detailed setup instructions see [installation.md](installation.md).
 - **Support for code, markdown, and text files**
 - **OAuth login flow** with secure token storage in VS Code `SecretStorage`
 - **Flexible triggering modes** with `hotkey` as the default and optional `automatic` mode
-- **Configurable behavior** for completion rules, model and endpoint selection, context sizing, latency budgets, and rate limits
+- **Configurable behavior** for completion rules, model selection, context sizing, latency budgets, and rate limits
 
 ## Developer/Maintainer features
 
-The repository includes optional developer/maintainer workflows for debugging and validation:
-
-- Built-in debug/testing workflows for bulk quality checks and response-time tracking
-- Runtime-aligned benchmark CLIs that follow the hotkey-to-ghost-text pipeline by default
-- Request/response observability with full request payload logs (redacted), full SSE stream logs, reconstructed response logging, and structured request summaries
-
-For a more detailed feature breakdown, see [features.md](features.md).
-For a high-level architecture and request-flow walkthrough, see [how_it_works.md](how_it_works.md).
+The repository retains upstream benchmark scripts for local development. Context-dumping debug commands and runtime logging are disabled in this hardened extension.
 
 ## Commands
 
@@ -110,7 +105,7 @@ Commands and command-output instructions are in [commands.md](commands.md).
 
 ## Configuration
 
-Use this to tune extension behavior, including completion rules, triggering, latency, context, endpoint and model settings, and logging.
+Use this to tune extension behavior, including completion rules, triggering, latency, context, and model settings.
 
 Configuration instructions are in [configuration.md](configuration.md).
 

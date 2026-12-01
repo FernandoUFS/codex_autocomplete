@@ -38,7 +38,6 @@ interface ExtensionConfig {
   enabled: boolean;
   triggerMode: 'automatic' | 'hotkey';
   endpoint: string;
-  endpointMode: 'auto' | 'oauth' | 'apiKey' | 'custom';
   model: string;
   completionConstraintLines: string[];
   debounceMs: number;
@@ -52,10 +51,9 @@ interface ExtensionConfig {
   serviceTier: string;
   promptCacheKey: string;
   promptCacheRetention: string;
-  logLevel: 'debug' | 'info' | 'warn' | 'error' | 'off';
 }
 
-const DEFAULT_CONFIG: ExtensionConfig = { ...WORKSPACE_SETTING_DEFAULTS };
+const DEFAULT_CONFIG: ExtensionConfig = { ...WORKSPACE_SETTING_DEFAULTS, endpoint: 'https://chatgpt.com/backend-api/codex/responses' };
 
 const OAUTH_ENDPOINT = 'https://chatgpt.com/backend-api/codex/responses';
 const API_KEY_ENDPOINT = 'https://api.openai.com/v1/responses';
@@ -77,7 +75,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const inlineUiController = new InlineUiController();
   context.subscriptions.push({ dispose: () => inlineUiController.dispose() });
 
-  setCodexLogLevel(getExtensionConfig().logLevel);
+  setCodexLogLevel('off');
   setCodexLogSink((line) => getDebugOutputChannel().appendLine(line));
   context.subscriptions.push({ dispose: () => setCodexLogSink(undefined) });
 
@@ -180,149 +178,6 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     }
   });
 
-  const debugContextCommand = vscode.commands.registerCommand(
-    'codexAutocomplete.debugContext',
-    async () => {
-      const editor = vscode.window.activeTextEditor;
-      if (!editor) {
-        await vscode.window.showInformationMessage('Codex Autocomplete: no active editor.');
-        return;
-      }
-
-      const document = editor.document;
-      const selection = editor.selection;
-      const snapshot = {
-        text: document.getText(),
-        languageId: document.languageId,
-        filePath: document.uri.fsPath,
-        selection: document.getText(selection),
-      };
-
-      const cursor = {
-        line: selection.active.line,
-        character: selection.active.character,
-      };
-
-      const result = buildCompletionContext(snapshot, cursor, {
-        ...DEFAULT_CONTEXT_CONFIG,
-        maxBeforeLines: getExtensionConfig().maxContextLines,
-        maxFileLines: getExtensionConfig().maxFileLines,
-      });
-
-      if (result.truncatedForFileSize) {
-        await vscode.window.showInformationMessage(
-          `Codex Autocomplete: large file (${result.lineCount} lines); using local truncated context.`,
-        );
-      }
-
-      const output = getDebugOutputChannel();
-      output.clear();
-      const settings = getExtensionConfig();
-      const endpoint = await resolveDebugEndpoint(settings, tokenManager);
-      const report = await buildDebugContextReport({
-        document,
-        position: cursor,
-        snapshotText: snapshot.text,
-        context: result.context,
-        endpoint,
-        triggerMode: settings.triggerMode,
-        model: settings.model,
-        completionConstraintLines: settings.completionConstraintLines,
-        maxOutputTokens: settings.maxOutputTokens,
-        serviceTier: settings.serviceTier,
-        promptCacheKey: settings.promptCacheKey,
-        promptCacheRetention: settings.promptCacheRetention,
-      });
-      const reportJson = JSON.stringify(report, null, 2);
-      output.appendLine('[debug-context] request report:');
-      output.appendLine(reportJson);
-      output.show(true);
-    },
-  );
-
-  const debugCompletionCommand = vscode.commands.registerCommand(
-    'codexAutocomplete.debugCompletion',
-    async () => {
-      const output = getDebugOutputChannel();
-      output.clear();
-      output.appendLine('Running debug completion...');
-
-      if (!(await tokenManager.hasToken())) {
-        output.appendLine('Not logged in. Run Codex Autocomplete: Login first.');
-        output.show(true);
-        return;
-      }
-
-      const settings = getExtensionConfig();
-      let endpoint = settings.endpoint;
-      try {
-        endpoint = await resolveEndpoint(settings, tokenManager);
-      } catch (err) {
-        const message = err instanceof Error ? err.message : 'Unknown error';
-        output.appendLine(`Endpoint resolution failed: ${message}`);
-        output.show(true);
-        return;
-      }
-
-      const debugProvider = createAIProvider(tokenManager, {
-        endpoint,
-        model: settings.model,
-        rateLimitWindowSec: settings.rateLimitWindowSec,
-        rateLimitMaxRequests: settings.rateLimitMaxRequests,
-      });
-
-      const sampleInstructions = buildInlineRequestInstructions(
-        undefined,
-        'def example(name: str) -> str:\n    return ',
-        '',
-        {
-          languageId: 'python',
-          completionConstraintLines: settings.completionConstraintLines,
-        },
-      );
-      const sampleRequest = {
-        prefix: 'def example(name: str) -> str:\n    return ',
-        suffix: '',
-        languageId: 'python',
-        filePath: 'debug.py',
-        context: 'Provide a short completion for the return value.',
-        instructions: sampleInstructions,
-        maxOutputTokens: settings.maxOutputTokens,
-        serviceTier: settings.serviceTier,
-        promptCacheKey: settings.promptCacheKey,
-        promptCacheRetention: settings.promptCacheRetention,
-      };
-
-      const controller = new AbortController();
-      let responseText = '';
-
-      try {
-        for await (const chunk of debugProvider.streamCompletion(sampleRequest, controller.signal)) {
-          if (chunk.done) {
-            break;
-          }
-          responseText += chunk.text;
-          if (responseText.length > 2000) {
-            responseText = responseText.slice(0, 2000);
-            break;
-          }
-        }
-
-        if (!responseText.trim()) {
-          output.appendLine('No response text received.');
-        } else {
-          output.appendLine('Response:');
-          output.appendLine(responseText);
-        }
-      } catch (err) {
-        const message = err instanceof Error ? err.message : 'Unknown error';
-        output.appendLine(`Debug completion failed: ${message}`);
-      }
-
-      output.show(true);
-    },
-  );
-
   const debugMetricsCommand = vscode.commands.registerCommand(
     'codexAutocomplete.debugMetrics',
     async () => {
@@ -360,134 +215,6 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   );
 
 
-  const debugAutocompleteBulkTestCommand = vscode.commands.registerCommand(
-    'codexAutocomplete.debugAutocompleteBulkTest',
-    async () => {
-      void vscode.window.showInformationMessage('autocomplete bulk test initiated');
-      const output = getDebugOutputChannel();
-      output.clear();
-      output.appendLine('Running autocomplete bulk test...');
-
-      const workspaceFolder = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
-      if (!workspaceFolder) {
-        output.appendLine('No workspace folder is open.');
-        output.show(true);
-        return;
-      }
-
-      const editor = vscode.window.activeTextEditor;
-      if (!editor) {
-        output.appendLine('No active editor for building debug context.');
-        output.show(true);
-        return;
-      }
-
-      const settings = getExtensionConfig();
-      let endpoint = settings.endpoint;
-      try {
-        endpoint = await resolveEndpoint(settings, tokenManager);
-      } catch (err) {
-        const message = err instanceof Error ? err.message : 'Unknown error';
-        output.appendLine(`Endpoint resolution failed: ${message}`);
-        output.show(true);
-        return;
-      }
-
-      const debugProvider = createAIProvider(tokenManager, {
-        endpoint,
-        model: settings.model,
-        rateLimitWindowSec: settings.rateLimitWindowSec,
-        rateLimitMaxRequests: settings.rateLimitMaxRequests,
-        maxOutputTokens: settings.maxOutputTokens,
-        serviceTier: settings.serviceTier,
-        promptCacheKey: settings.promptCacheKey,
-        promptCacheRetention: settings.promptCacheRetention,
-      });
-
-      await runAutocompleteBulkTest({
-        workspaceFolder,
-        output,
-        provider: debugProvider,
-        languageId: editor.document.languageId,
-        filePath: editor.document.uri.fsPath,
-        instructions: '',
-        maxOutputTokens: settings.maxOutputTokens,
-        serviceTier: settings.serviceTier,
-        promptCacheKey: settings.promptCacheKey,
-        promptCacheRetention: settings.promptCacheRetention,
-        benchmarkMode: 'hotkey_inline',
-        buildContext: () => buildDebugContextString(editor, settings, endpoint),
-      });
-
-      output.show(true);
-    },
-  );
-
-  const debugResponseTimeTestCommand = vscode.commands.registerCommand(
-    'codexAutocomplete.debugResponseTimeTest',
-    async () => {
-      void vscode.window.showInformationMessage('response time test initiated');
-      const output = getDebugOutputChannel();
-      output.clear();
-      output.appendLine('Running end-to-end response time test...');
-
-      const workspaceFolder = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
-      if (!workspaceFolder) {
-        output.appendLine('No workspace folder is open.');
-        output.show(true);
-        return;
-      }
-
-      const editor = vscode.window.activeTextEditor;
-      if (!editor) {
-        output.appendLine('No active editor for building debug context.');
-        output.show(true);
-        return;
-      }
-
-      const settings = getExtensionConfig();
-      let endpoint = settings.endpoint;
-      try {
-        endpoint = await resolveEndpoint(settings, tokenManager);
-      } catch (err) {
-        const message = err instanceof Error ? err.message : 'Unknown error';
-        output.appendLine(`Endpoint resolution failed: ${message}`);
-        output.show(true);
-        return;
-      }
-
-      const debugProvider = createAIProvider(tokenManager, {
-        endpoint,
-        model: settings.model,
-        rateLimitWindowSec: settings.rateLimitWindowSec,
-        rateLimitMaxRequests: settings.rateLimitMaxRequests,
-        maxOutputTokens: settings.maxOutputTokens,
-        serviceTier: settings.serviceTier,
-        promptCacheKey: settings.promptCacheKey,
-        promptCacheRetention: settings.promptCacheRetention,
-      });
-
-      await runAutocompleteResponseTimeTest({
-        workspaceFolder,
-        output,
-        provider: debugProvider,
-        languageId: editor.document.languageId,
-        filePath: editor.document.uri.fsPath,
-        model: settings.model,
-        endpoint,
-        instructions: '',
-        maxOutputTokens: settings.maxOutputTokens,
-        serviceTier: settings.serviceTier,
-        promptCacheKey: settings.promptCacheKey,
-        promptCacheRetention: settings.promptCacheRetention,
-        benchmarkMode: 'hotkey_inline',
-        buildContext: () => buildDebugContextString(editor, settings, endpoint),
-      });
-
-      output.show(true);
-    },
-  );
-
   const refreshInlineProvider = async (): Promise<void> => {
     inlineProviderRegistration?.dispose();
     inlineProviderRegistration = undefined;
@@ -495,7 +222,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     inlineCompletionProvider = undefined;
 
     const settings = getExtensionConfig();
-    setCodexLogLevel(settings.logLevel);
+
     if (!settings.enabled) {
       return;
     }
@@ -577,12 +304,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     triggerCommand,
     inlineSuggestionAcceptedCommand,
     debugTokenCommand,
-    debugContextCommand,
-    debugCompletionCommand,
     debugMetricsCommand,
     triggerHotkeyCommand,
-    debugAutocompleteBulkTestCommand,
-    debugResponseTimeTestCommand,
   );
 }
 
@@ -592,9 +315,6 @@ export function deactivate(): void {
 
 function getExtensionConfig(): ExtensionConfig {
   const config = vscode.workspace.getConfiguration('codexAutocomplete');
-  const mode = config.get<string>('endpointMode', DEFAULT_CONFIG.endpointMode);
-  const endpointMode =
-    mode === 'oauth' || mode === 'apiKey' || mode === 'custom' ? mode : 'auto';
 
   return {
     enabled: config.get<boolean>('enabled', DEFAULT_CONFIG.enabled),
@@ -602,8 +322,7 @@ function getExtensionConfig(): ExtensionConfig {
       config.get<string>('triggerMode', DEFAULT_CONFIG.triggerMode) === 'hotkey'
         ? 'hotkey'
         : 'automatic',
-    endpoint: config.get<string>('endpoint', DEFAULT_CONFIG.endpoint),
-    endpointMode,
+    endpoint: OAUTH_ENDPOINT,
     model: config.get<string>('model', DEFAULT_CONFIG.model),
     completionConstraintLines: config.get<string[]>(
       'completionConstraintLines',
@@ -632,9 +351,6 @@ function getExtensionConfig(): ExtensionConfig {
       'promptCacheRetention',
       DEFAULT_CONFIG.promptCacheRetention,
     ),
-    logLevel: normalizeLogLevel(
-      config.get<string>('logLevel', DEFAULT_CONFIG.logLevel),
-    ),
   };
 }
 
@@ -642,15 +358,6 @@ async function resolveEndpoint(
   settings: ExtensionConfig,
   tokenManager: TokenManager,
 ): Promise<string> {
-  if (settings.endpointMode === 'oauth') {
-    return OAUTH_ENDPOINT;
-  }
-  if (settings.endpointMode === 'apiKey') {
-    return API_KEY_ENDPOINT;
-  }
-  if (settings.endpointMode === 'custom') {
-    return settings.endpoint;
-  }
 
   const hint = await tokenManager.getTokenTypeHint();
   if (hint === 'apiKey') {
@@ -660,7 +367,7 @@ async function resolveEndpoint(
     return OAUTH_ENDPOINT;
   }
 
-  return settings.endpoint;
+  return OAUTH_ENDPOINT;
 }
 async function buildDebugContextString(
   editor: vscode.TextEditor,

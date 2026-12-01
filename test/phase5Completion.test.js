@@ -3,6 +3,9 @@ require('./helpers/registerVscode.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const vscode = require('vscode');
+const fs = require('node:fs/promises');
+const realpath = fs.realpath;
+fs.realpath = async (value) => value.startsWith('/workspace/') ? value : realpath(value);
 
 const { waitForDebounce } = require('../out/completion/debounce.js');
 const { CancellationManager } = require('../out/completion/cancellation.js');
@@ -16,7 +19,7 @@ const {
 
 function createDocument(text, filePath = '/workspace/file.ts') {
   return {
-    uri: { fsPath: filePath },
+    uri: { scheme: 'file', fsPath: filePath },
     languageId: 'typescript',
     getText: () => text,
   };
@@ -183,7 +186,7 @@ test('InlineCompletionProvider preserves grounded blank-line assignments that ar
   });
 
   const document = {
-    uri: { fsPath: '/workspace/file.py' },
+    uri: { scheme: 'file', fsPath: '/workspace/file.py' },
     languageId: 'python',
     getText: () => ['def run() -> str:', '    value = "ok"', '    ', '    return value'].join('\n'),
   };
@@ -221,7 +224,7 @@ test('InlineCompletionProvider drops duplicated blank-line suffix suggestions wh
   });
 
   const document = {
-    uri: { fsPath: '/workspace/file.py' },
+    uri: { scheme: 'file', fsPath: '/workspace/file.py' },
     languageId: 'python',
     getText: () => [
       'from dataclasses import dataclass',
@@ -280,7 +283,7 @@ test('InlineCompletionProvider emits empty-result diagnostic log contract when s
     });
 
     const document = {
-      uri: { fsPath: '/workspace/file.py' },
+      uri: { scheme: 'file', fsPath: '/workspace/file.py' },
       languageId: 'python',
       getText: () => [
         'from dataclasses import dataclass',
@@ -365,7 +368,7 @@ test('InlineCompletionProvider retries after dropping a duplicate later suffix l
     };
 
     const document = {
-      uri: { fsPath: '/workspace/file.py' },
+      uri: { scheme: 'file', fsPath: '/workspace/file.py' },
       languageId: 'python',
       getText: () => [
         'from dataclasses import dataclass',
@@ -409,6 +412,9 @@ test('InlineCompletionProvider retries after dropping a duplicate later suffix l
 
 test('InlineCompletionProvider uses the extended first-chunk budget in automatic mode', async () => {
   const vscode = require('vscode');
+const fs = require('node:fs/promises');
+const realpath = fs.realpath;
+fs.realpath = async (value) => value.startsWith('/workspace/') ? value : realpath(value);
   const messages = [];
   const originalShowInformationMessage = vscode.window.showInformationMessage;
   vscode.window.showInformationMessage = async (message) => {
@@ -491,7 +497,7 @@ test('InlineCompletionProvider keeps the model result when automatic mode no lon
     '    return',
   ].join('\n');
   const document = {
-    uri: { fsPath: '/workspace/file.py' },
+    uri: { scheme: 'file', fsPath: '/workspace/file.py' },
     languageId: 'python',
     getText: () => text,
   };
@@ -508,6 +514,9 @@ test('InlineCompletionProvider keeps the model result when automatic mode no lon
 
 test('InlineCompletionProvider suppresses first empty hotkey notification while auto-retrying non-blank hotkey cursors', async () => {
   const vscode = require('vscode');
+const fs = require('node:fs/promises');
+const realpath = fs.realpath;
+fs.realpath = async (value) => value.startsWith('/workspace/') ? value : realpath(value);
   const messages = [];
   const originalShowInformationMessage = vscode.window.showInformationMessage;
   vscode.window.showInformationMessage = async (message) => {
@@ -619,6 +628,9 @@ test('InlineCompletionProvider re-arms hotkey fallback after cancellation before
 
 test('InlineCompletionProvider notifies when repeated non-blank hotkey retries still return empty', async () => {
   const vscode = require('vscode');
+const fs = require('node:fs/promises');
+const realpath = fs.realpath;
+fs.realpath = async (value) => value.startsWith('/workspace/') ? value : realpath(value);
   const messages = [];
   const originalShowInformationMessage = vscode.window.showInformationMessage;
   vscode.window.showInformationMessage = async (message) => {
@@ -1727,7 +1739,7 @@ test('InlineCompletionProvider delays document snapshot until debounce elapses i
 
   const startedAt = Date.now();
   const document = {
-    uri: { fsPath: '/workspace/file.ts' },
+    uri: { scheme: 'file', fsPath: '/workspace/file.ts' },
     languageId: 'typescript',
     getText: () => {
       if (!getTextCalledAt) {
@@ -1818,7 +1830,7 @@ test('InlineCompletionProvider repairs Python splitlines return completion for s
     '    return text.splitlines(',
   ].join('\n');
   const document = {
-    uri: { fsPath: '/workspace/file.py' },
+    uri: { scheme: 'file', fsPath: '/workspace/file.py' },
     languageId: 'python',
     getText: () => text,
   };

@@ -104,6 +104,9 @@ export class CodexProvider implements AIProvider {
   private readonly promptCacheRetention?: string;
 
   constructor(options: CodexProviderOptions) {
+    if (!['https://chatgpt.com/backend-api/codex/responses', 'https://api.openai.com/v1/responses'].includes(options.endpoint)) {
+      throw new Error('Unsupported completion endpoint.');
+    }
     this.endpoint = options.endpoint;
     this.model = options.model;
     this.instructions = options.instructions;
@@ -451,6 +454,7 @@ class FetchHttpStreamClient implements HttpStreamClient {
   async request(request: HttpStreamRequest): Promise<HttpStreamResponse> {
     const response = await fetch(request.url, {
       method: request.method,
+      redirect: 'error',
       headers: request.headers,
       body: request.body,
       signal: request.signal,

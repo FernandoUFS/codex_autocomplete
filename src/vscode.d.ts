@@ -17,6 +17,7 @@ declare module 'vscode' {
   }
 
   export interface Uri {
+    scheme: string;
     fsPath: string;
   }
 

@@ -53,7 +53,7 @@ test('CodexProvider streams chunks from server-sent events', async () => {
   ]);
 
   const provider = new CodexProvider({
-    endpoint: 'https://example.test',
+    endpoint: 'https://chatgpt.com/backend-api/codex/responses',
     model: 'codex-test',
     tokenManager: { getAccessToken: async () => 'token' },
     httpClient,
@@ -516,7 +516,7 @@ test('CodexProvider retries 429 responses with bounded attempts', async () => {
   ]);
 
   const provider = new CodexProvider({
-    endpoint: 'https://example.test',
+    endpoint: 'https://chatgpt.com/backend-api/codex/responses',
     model: 'codex-test',
     tokenManager: { getAccessToken: async () => 'token' },
     httpClient,
@@ -552,7 +552,7 @@ test('CodexProvider uses reduced 429 retries in automatic mode', async () => {
   ]);
 
   const provider = new CodexProvider({
-    endpoint: 'https://example.test',
+    endpoint: 'https://chatgpt.com/backend-api/codex/responses',
     model: 'codex-test',
     tokenManager: { getAccessToken: async () => 'token' },
     httpClient,
@@ -582,7 +582,7 @@ test('CodexProvider uses reduced 429 retries in automatic mode', async () => {
 test('CodexProvider throws when request is aborted during retry wait', async () => {
   const httpClient = new FakeHttpClient([{ status: 429 }]);
   const provider = new CodexProvider({
-    endpoint: 'https://example.test',
+    endpoint: 'https://chatgpt.com/backend-api/codex/responses',
     model: 'codex-test',
     tokenManager: { getAccessToken: async () => 'token' },
     httpClient,
@@ -615,7 +615,7 @@ test('CodexProvider throws when request is aborted during retry wait', async () 
 test('CodexProvider does not retry on unauthorized responses', async () => {
   const httpClient = new FakeHttpClient([{ status: 401 }]);
   const provider = new CodexProvider({
-    endpoint: 'https://example.test',
+    endpoint: 'https://chatgpt.com/backend-api/codex/responses',
     model: 'codex-test',
     tokenManager: { getAccessToken: async () => 'token' },
     httpClient,

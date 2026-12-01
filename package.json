@@ -1,9 +1,9 @@
 {
-  "name": "codex-autocomplete",
-  "displayName": "Codex Autocomplete",
+  "name": "codex-autocomplete-hardened",
+  "displayName": "Codex Autocomplete (Hardened)",
   "description": "Open-source inline ghost-text autocomplete for VS Code with Codex OAuth and API key support.",
-  "version": "1.0.1",
-  "publisher": "kc99",
+  "version": "1.0.2",
+  "publisher": "fernando-local",
   "repository": {
     "type": "git",
     "url": "https://github.com/kevchan9922/codex_autocomplete.git"
@@ -19,11 +19,9 @@
     "onCommand:codexAutocomplete.logout",
     "onCommand:codexAutocomplete.trigger",
     "onCommand:codexAutocomplete.debugToken",
-    "onCommand:codexAutocomplete.debugContext",
     "onCommand:codexAutocomplete.debugMetrics",
     "onCommand:codexAutocomplete.triggerHotkey",
-    "onStartupFinished",
-    "onCommand:codexAutocomplete.debugResponseTimeTest"
+    "onStartupFinished"
   ],
   "main": "./out/extension.js",
   "contributes": {
@@ -45,20 +43,12 @@
         "title": "Codex Autocomplete: Debug Token Check"
       },
       {
-        "command": "codexAutocomplete.debugContext",
-        "title": "Codex Autocomplete: Debug Context"
-      },
-      {
         "command": "codexAutocomplete.debugMetrics",
         "title": "Codex Autocomplete: Debug Metrics"
       },
       {
         "command": "codexAutocomplete.triggerHotkey",
         "title": "Codex Autocomplete: Debug Trigger Hotkey"
-      },
-      {
-        "command": "codexAutocomplete.debugResponseTimeTest",
-        "title": "Codex Autocomplete: Debug response time test"
       }
     ],
     "configuration": {
@@ -68,22 +58,6 @@
           "type": "boolean",
           "default": true,
           "description": "Enable inline AI completions."
-        },
-        "codexAutocomplete.endpoint": {
-          "type": "string",
-          "default": "https://chatgpt.com/backend-api/codex/responses",
-          "description": "Endpoint for Codex responses. Use https://chatgpt.com/backend-api/codex/responses for OAuth tokens or https://api.openai.com/v1/responses for API keys."
-        },
-        "codexAutocomplete.endpointMode": {
-          "type": "string",
-          "default": "auto",
-          "enum": [
-            "auto",
-            "oauth",
-            "apiKey",
-            "custom"
-          ],
-          "description": "Select endpoint mode. Auto chooses based on token type; custom uses codexAutocomplete.endpoint."
         },
         "codexAutocomplete.model": {
           "type": "string",
@@ -199,18 +173,6 @@
           "default": "24h",
           "description": "Prompt cache retention for responses requests (API endpoint only)."
         },
-        "codexAutocomplete.logLevel": {
-          "type": "string",
-          "default": "info",
-          "enum": [
-            "debug",
-            "info",
-            "warn",
-            "error",
-            "off"
-          ],
-          "description": "Console verbosity for [codex] logs. Debug logs include request payload diagnostics."
-        },
         "codexAutocomplete.triggerMode": {
           "type": "string",
           "default": "hotkey",
@@ -240,7 +202,7 @@
   "scripts": {
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./",
-    "test": "npm run compile && node --test test",
+    "test": "npm run compile && node --test --test-concurrency=1 test/*.test.js",
     "test:benchmark-alignment": "npm run compile && node --test test/bulkTestRunner.test.js test/responseTimeRunner.test.js test/stageRequestFactory.test.js test/codexProvider.test.js test/configDefaults.test.js",
     "bulk:test:cli": "npm run compile && node scripts/run-bulk-autocomplete-test.js",
     "bulk:test:followup": "npm run bulk:test:cli -- --workspace . --input-file test_files/autocomplete_test_followup_input.json",

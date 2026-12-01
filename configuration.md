@@ -17,19 +17,7 @@ These settings are intended for standard setup and baseline operation.
   - `automatic` requests suggestions while typing.
   - `hotkey` only requests suggestions when you trigger the hotkey command.
 
-- `codexAutocomplete.endpoint`
-  - Type: `string`
-  - Default: `https://chatgpt.com/backend-api/codex/responses`
-  - Endpoint used for completion requests.
-  - Common values:
-    - OAuth flow: `https://chatgpt.com/backend-api/codex/responses`
-    - API key flow: `https://api.openai.com/v1/responses`
-
-- `codexAutocomplete.endpointMode`
-  - Type: `string` (`auto` | `oauth` | `apiKey` | `custom`)
-  - Default: `auto`
-  - `auto` chooses endpoint based on available auth type.
-  - `custom` uses `codexAutocomplete.endpoint` exactly as provided.
+Completion endpoints are selected automatically from the authentication type and cannot be configured. This hardened build disables diagnostic logging and request-context debug commands.
 
 - `codexAutocomplete.model`
   - Type: `string`

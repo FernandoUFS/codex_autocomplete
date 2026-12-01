@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { isSafeLocalFile } from './sensitiveFiles';
 import { AIProvider } from '../api/aiProvider';
 import {
   buildCompletionContext,
@@ -139,6 +140,9 @@ export class InlineCompletionProvider implements vscode.InlineCompletionItemProv
     context: vscode.InlineCompletionContext,
     token: vscode.CancellationToken,
   ): Promise<vscode.InlineCompletionItem[]> {
+    if (!(await isSafeLocalFile(document.uri.scheme, document.uri.fsPath))) {
+      return [];
+    }
     const requestId = this.nextRequestId();
     const editorKey = this.getEditorKey(document);
     const isInvokeTrigger =

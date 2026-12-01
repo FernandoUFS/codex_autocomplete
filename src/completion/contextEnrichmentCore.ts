@@ -1,3 +1,4 @@
+import { isSensitivePath } from './sensitiveFiles';
 import { buildCompletionContext, ContextBuilderConfig } from './contextBuilder';
 
 export interface RecentContextEntry {
@@ -70,6 +71,7 @@ export class RecencyContextStore {
     line: number;
     character: number;
   }): void {
+    if (isSensitivePath(snapshot.filePath)) return;
     const result = buildCompletionContext(snapshot, cursor, this.contextConfig);
     if (result.skip) {
       return;
@@ -85,6 +87,7 @@ export class RecencyContextStore {
   }
 
   recordContext(context: RecentContextInput): void {
+    if (isSensitivePath(context.filePath)) return;
     const entry: RecentContextEntry = {
       filePath: context.filePath,
       languageId: context.languageId,
@@ -97,7 +100,7 @@ export class RecencyContextStore {
   }
 
   getRecentEntries(currentFilePath: string): RecentContextEntry[] {
-    return this.entries.filter((entry) => entry.filePath !== currentFilePath);
+    return this.entries.filter((entry) => entry.filePath !== currentFilePath && !isSensitivePath(entry.filePath));
   }
 
   private upsertEntry(entry: RecentContextEntry): void {
@@ -122,7 +125,7 @@ export function buildExtraContextFromText(input: ExtraContextFromTextInput): str
     sections.push(`CURRENT_SYMBOL: ${input.currentSymbol}`);
   }
 
-  const recent = input.recentEntries.slice(0, config.maxRecentFiles);
+  const recent = input.recentEntries.filter((entry) => !isSensitivePath(entry.filePath)).slice(0, config.maxRecentFiles);
   if (recent.length > 0) {
     sections.push(`RECENT_CONTEXT:\n${formatRecentContext(recent)}`);
   }
